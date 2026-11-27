@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scouting & Convocatòria</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    .btn-option {
+      transition: all 0.15s ease;
+    }
+    .btn-option.selected {
+      background-color: #1e40af;
+      color: white;
+      border-color: #1e40af;
+      font-weight: 600;
+      box-shadow: 0 2px 4px rgba(30, 64, 175, 0.25);
+    }
+    .tab-btn.active {
+      border-bottom: 3px solid #1e40af;
+      color: #1e40af;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen font-sans">
+
+  <div class="max-w-6xl mx-auto p-4 md:p-6 space-y-6">
+    
+    <!-- CAPÇALERA I NAVEGACIÓ PER PESTANYES -->
+    <header class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="p-5 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <h1 class="text-2xl font-bold text-slate-900">Scouting Tàctic</h1>
+          <p class="text-xs text-slate-500">Sincronitzat amb Supabase</p>
+        </div>
+        
+        <div class="w-full md:w-72">
+          <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Equip Rival Actual</label>
+          <input type="text" id="inputRival" placeholder="Ex: CB Sant Josep" 
+                 class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none">
+        </div>
+      </div>
+
+      <!-- PESTANYES -->
+      <div class="flex border-t border-slate-200 bg-slate-50 px-4">
+        <button id="tabRegistre" onclick="canviarPestanya('registre')" 
+                class="tab-btn active py-3 px-5 text-sm text-slate-600 hover:text-slate-900 transition">
+          📋 Registre de Partit
+        </button>
+        <button id="tabConvocatoria" onclick="canviarPestanya('convocatoria')" 
+                class="tab-btn py-3 px-5 text-sm text-slate-600 hover:text-slate-900 transition flex items-center gap-2">
+          👥 Convocatòria 
+          <span id="badgeConvocats" class="px-2 py-0.5 text-xs bg-blue-100 text-blue-800 rounded-full font-bold">0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- PANTALLA 1: REGISTRE DE PARTIT                                        -->
+    <!-- ===================================================================== -->
+    <div id="vistaRegistre" class="space-y-6">
+      <main class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 md:p-6 space-y-6">
+        
+        <!-- 1. JUGADORS CONVOCATS -->
+        <div>
+          <div class="flex justify-between items-center mb-2">
+            <label class="text-xs font-bold uppercase tracking-wider text-slate-500">1. Jugador Convocat *</label>
+            <span id="jugadorSeleccionatText" class="text-xs font-semibold text-blue-700">Cap seleccionat</span>
+          </div>
+          <div id="gridJugadors" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2">
+            <p class="text-sm text-slate-400 col-span-full">Carregant convocats...</p>
+          </div>
+        </div>
+
+        <hr class="border-slate-200">
+
+        <!-- 2. ACCIÓ GENERADORA -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">2. Acció Generadora *</label>
+          <div id="gridAccio" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2"></div>
+        </div>
+
+        <!-- 3. MOMENT & 4. DEFENSA -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">3. Moment</label>
+            <div id="gridMoment" class="flex flex-col gap-2">
+              <p class="text-sm text-slate-400 italic">Selecciona primer una Acció Generadora</p>
+            </div>
+          </div>
+
+          <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <div class="flex justify-between items-center mb-2">
+              <label class="text-xs font-bold uppercase tracking-wider text-slate-500">4. Defensa</label>
+              <span id="notaDefensa" class="text-xs text-amber-600 font-medium"></span>
+            </div>
+            <div id="gridDefensa" class="flex flex-col gap-2">
+              <p class="text-sm text-slate-400 italic">Selecciona primer una Acció Generadora</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. TIPUS + GUARDAR -->
+        <div class="flex flex-col md:flex-row items-stretch md:items-end justify-between gap-4 pt-2">
+          <div class="w-full md:w-1/2">
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">5. Tipus de Bola *</label>
+            <div class="grid grid-cols-2 gap-3">
+              <button type="button" onclick="seleccionarTipus('BOLA VIVA', this)" 
+                      class="btn-tipus btn-option py-3 px-4 rounded-lg border border-slate-300 bg-white text-sm font-medium hover:bg-slate-50">
+                🟢 BOLA VIVA
+              </button>
+              <button type="button" onclick="seleccionarTipus('BOLA MORTA', this)" 
+                      class="btn-tipus btn-option py-3 px-4 rounded-lg border border-slate-300 bg-white text-sm font-medium hover:bg-slate-50">
+                🔴 BOLA MORTA
+              </button>
+            </div>
+          </div>
+
+          <div class="w-full md:w-auto flex gap-2">
+            <button type="button" onclick="netejarSeleccio()" 
+                    class="px-4 py-3 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 text-sm font-medium">
+              Netejar
+            </button>
+            <button type="button" id="btnGuardar" onclick="guardarRegistre()" 
+                    class="flex-1 md:flex-none px-8 py-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-2">
+              💾 Guardar Acció
+            </button>
+          </div>
+        </div>
+      </main>
+
+      <!-- TAULA DE REGISTRES -->
+      <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 md:p-6">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Accions Registrades (<span id="comptadorRegistres">0</span>)</h2>
+            <p class="text-xs text-slate-500">Últims 100 registres guardats</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="carregarRegistres()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold">
+              🔄 Actualitzar
+            </button>
+            <button onclick="exportarCSV()" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-xs font-semibold">
+              📥 Exportar CSV
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="border-b-2 border-slate-200 text-xs uppercase text-slate-500 bg-slate-50">
+                <th class="py-3 px-3">Hora</th>
+                <th class="py-3 px-3">Rival</th>
+                <th class="py-3 px-3">Jugador</th>
+                <th class="py-3 px-3">Acc. Generadora</th>
+                <th class="py-3 px-3">Moment</th>
+                <th class="py-3 px-3">Defensa</th>
+                <th class="py-3 px-3">Tipus</th>
+                <th class="py-3 px-3 text-right">Acció</th>
+              </tr>
+            </thead>
+            <tbody id="taulaRegistres" class="divide-y divide-slate-100">
+              <tr><td colspan="8" class="py-6 text-center text-slate-400">Carregant dades...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- PANTALLA 2: CONVOCATÒRIA I PLANTILLA                                  -->
+    <!-- ===================================================================== -->
+    <div id="vistaConvocatoria" class="hidden space-y-6">
+      
+      <!-- FORMULARI PER AFEGIR JUGADOR -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 md:p-6">
+        <h2 class="text-lg font-bold text-slate-900 mb-3">Afegir nou jugador a la plantilla</h2>
+        <div class="flex flex-col sm:flex-row gap-3">
+          <input type="text" id="nouDorsal" placeholder="Dorsal (Ex: 7)" 
+                 class="w-full sm:w-32 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none">
+          <input type="text" id="nouNomJugador" placeholder="Nom del jugador (Ex: Marc Vila)" 
+                 onkeypress="if(event.key==='Enter') afegirJugadorSupabase()"
+                 class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none">
+          <button onclick="afegirJugadorSupabase()" 
+                  class="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg text-sm transition">
+            + Afegir Jugador
+          </button>
+        </div>
+      </div>
+
+      <!-- LLISTAT CONVOCATS VS DESCONVOCATS -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        
+        <!-- COLUMNA CONVOCATS -->
+        <div class="bg-white rounded-xl shadow-sm border border-emerald-200 p-5">
+          <div class="flex justify-between items-center mb-4 pb-2 border-b border-slate-100">
+            <h3 class="font-bold text-emerald-800 flex items-center gap-2">
+              ✅ Convocats per al partit (<span id="countConvocats">0</span>)
+            </h3>
+            <button onclick="canviarEstatTots(false)" class="text-xs text-slate-500 hover:text-rose-600 underline">
+              Desconvocar tots
+            </button>
+          </div>
+          <div id="llistaConvocats" class="space-y-2">
+            <!-- Targetes de jugadors convocats -->
+          </div>
+        </div>
+
+        <!-- COLUMNA DESCONVOCATS -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+          <div class="flex justify-between items-center mb-4 pb-2 border-b border-slate-100">
+            <h3 class="font-bold text-slate-600 flex items-center gap-2">
+              ❌ Desconvocats (<span id="countDesconvocats">0</span>)
+            </h3>
+            <button onclick="canviarEstatTots(true)" class="text-xs text-slate-500 hover:text-emerald-600 underline">
+              Convocar tots
+            </button>
+          </div>
+          <div id="llistaDesconvocats" class="space-y-2">
+            <!-- Targetes de jugadors desconvocats -->
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CONFIGURACIÓ DE SUPABASE (POSA AQUÍ LES TEVES CLAUS)
+    // =========================================================================
+    const SUPABASE_URL = 'https://bddihmmrobxqcnfctdmw.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_CxPh_O8vQIeHX-0LDr3FVg_SPc6JNvs';
+    
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // =========================================================================
+    // 2. ESTRUCTURA DEL QUADRE TÀCTIC
+    // =========================================================================
+    const QUADRE_TACTIC = {
+      "P&R": {
+        moments: [
+          "Previs - reject, treball previ...",
+          "Durant - la bola no ha sortit de la mà del manejador",
+          "Després - des de que el manejador deixa anar la bola fins que la bola es para o hi ha un closeout"
+        ],
+        defenses: [
+          "Progresa agresivo",
+          "Progresa plano",
+          "No progresa",
+          "No progresa -> progresa plano"
+        ],
+        reglaDefensa: null
+      },
+      "Transició": {
+        moments: ["Outlet", "Triple a triple", "\"Últim terç\""],
+        defenses: ["Superioritat física", "Superioritat numèrica", "Igualtat o inferioritat"],
+        reglaDefensa: (moment) => {
+          if (moment === "Outlet") return { desactivat: true, motiu: "No aplica en Outlet" };
+          return { desactivat: false, motiu: "Aplica només en situacions que no siguin outlet" };
+        }
+      },
+      "1c1 / poste": {
+        moments: ["1c1", "Pase posterior"],
+        defenses: [],
+        reglaDefensa: null
+      },
+      "Handoff": {
+        moments: ["Entregant mà a mà", "Recollint mà a mà"],
+        defenses: ["Destruir", "Conservadora"],
+        reglaDefensa: null
+      },
+      "Indirectes": {
+        moments: [
+          "Roba el passador",
+          "Receptor",
+          "2x2 posterior - fins que la pilota arriba a un altre jugador"
+        ],
+        defenses: ["Perseguir", "Retallar", "Top lock", "Altres"],
+        reglaDefensa: (moment) => {
+          if (moment === "Roba el passador") return { desactivat: true, motiu: "No aplica quan roba el passador" };
+          return { desactivat: false, motiu: "Aplica si no és pèrdua on roba el passador" };
+        }
+      },
+      "Closeout": {
+        moments: ["Arrencada - primer bot", "A partir del 2n bot"],
+        defenses: [],
+        reglaDefensa: null
+      },
+      "Altres": {
+        moments: [],
+        defenses: [],
+        reglaDefensa: null
+      }
+    };
+
+    let seleccio = {
+      jugador: null,
+      acc_generadora: null,
+      moment: null,
+      defensa: null,
+      tipus: null
+    };
+
+    let plantillaCompleta = [];
+    let registresCache = [];
+
+    // =========================================================================
+    // 3. INICIALITZACIÓ I NAVEGACIÓ
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      const rivalGuardat = localStorage.getItem('ultim_rival');
+      if (rivalGuardat) document.getElementById('inputRival').value = rivalGuardat;
+      document.getElementById('inputRival').addEventListener('input', (e) => {
+        localStorage.setItem('ultim_rival', e.target.value);
+      });
+
+      renderAccions();
+      carregarJugadors();
+      carregarRegistres();
+    });
+
+    function canviarPestanya(pestanya) {
+      const vistaReg = document.getElementById('vistaRegistre');
+      const vistaConv = document.getElementById('vistaConvocatoria');
+      const tabReg = document.getElementById('tabRegistre');
+      const tabConv = document.getElementById('tabConvocatoria');
+
+      if (pestanya === 'registre') {
+        vistaReg.classList.remove('hidden');
+        vistaConv.classList.add('hidden');
+        tabReg.classList.add('active');
+        tabConv.classList.remove('active');
+      } else {
+        vistaReg.classList.add('hidden');
+        vistaConv.classList.remove('hidden');
+        tabReg.classList.remove('active');
+        tabConv.classList.add('active');
+      }
+    }
+
+    // =========================================================================
+    // 4. GESTIÓ DE JUGADORS I CONVOCATÒRIA (SUPABASE)
+    // =========================================================================
+    async function carregarJugadors() {
+      const { data, error } = await supabaseClient
+        .from('jugadors')
+        .select('*')
+        .order('id', { ascending: true });
+
+      if (error) {
+        console.error("Error carregant jugadors:", error);
+        return;
+      }
+
+      // Ordenar numèricament per dorsal si n'hi ha
+      plantillaCompleta = data.sort((a, b) => {
+        const numA = parseInt(a.dorsal) || 999;
+        const numB = parseInt(b.dorsal) || 999;
+        return numA - numB;
+      });
+
+      renderJugadorsConvocatsGrid();
+      renderPanellConvocatoria();
+    }
+
+    function formatNomJugador(j) {
+      return j.dorsal ? `#${j.dorsal} ${j.nom}` : j.nom;
+    }
+
+    function renderJugadorsConvocatsGrid() {
+      const grid = document.getElementById('gridJugadors');
+      const convocats = plantillaCompleta.filter(j => j.convocat);
+      
+      document.getElementById('badgeConvocats').textContent = convocats.length;
+
+      if (convocats.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-amber-50 border border-amber-200 text-amber-800 p-3 rounded-lg text-sm flex justify-between items-center">
+            <span>No hi ha cap jugador convocat. Ves a la pestanya <strong>Convocatòria</strong> per afegir-ne o convocar-ne.</span>
+            <button onclick="canviarPestanya('convocatoria')" class="px-3 py-1 bg-amber-600 text-white rounded text-xs font-bold">Anar-hi</button>
+          </div>`;
+        return;
+      }
+
+      grid.innerHTML = '';
+      convocats.forEach(j => {
+        const etiqueta = formatNomJugador(j);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `btn-option py-2.5 px-3 rounded-lg border border-slate-300 bg-white text-sm text-left truncate hover:bg-slate-50 ${seleccio.jugador === etiqueta ? 'selected' : ''}`;
+        btn.textContent = etiqueta;
+        btn.onclick = () => {
+          seleccio.jugador = etiqueta;
+          document.getElementById('jugadorSeleccionatText').textContent = etiqueta;
+          renderJugadorsConvocatsGrid();
+        };
+        grid.appendChild(btn);
+      });
+    }
+
+    function renderPanellConvocatoria() {
+      const llistaConv = document.getElementById('llistaConvocats');
+      const llistaDesc = document.getElementById('llistaDesconvocats');
+
+      const convocats = plantillaCompleta.filter(j => j.convocat);
+      const desconvocats = plantillaCompleta.filter(j => !j.convocat);
+
+      document.getElementById('countConvocats').textContent = convocats.length;
+      document.getElementById('countDesconvocats').textContent = desconvocats.length;
+
+      llistaConv.innerHTML = convocats.length === 0 
+        ? '<p class="text-sm text-slate-400 italic py-4 text-center">Cap jugador convocat</p>'
+        : convocats.map(j => `
+          <div class="flex items-center justify-between p-3 bg-emerald-50/60 border border-emerald-200 rounded-lg">
+            <div class="flex items-center gap-3">
+              <span class="w-8 h-8 rounded-full bg-emerald-600 text-white font-bold text-xs flex items-center justify-center">
+                ${j.dorsal || '-'}
+              </span>
+              <span class="font-semibold text-slate-800 text-sm">${j.nom}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="toggleConvocatoria(${j.id}, false)" 
+                      class="px-3 py-1.5 bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 rounded-lg text-xs font-semibold transition">
+                Desconvocar →
+              </button>
+              <button onclick="eliminarJugadorPlantilla(${j.id})" title="Eliminar de la plantilla"
+                      class="p-1.5 text-slate-400 hover:text-red-600 text-xs">
+                🗑️
+              </button>
+            </div>
+          </div>
+        `).join('');
+
+      llistaDesc.innerHTML = desconvocats.length === 0 
+        ? '<p class="text-sm text-slate-400 italic py-4 text-center">Tota la plantilla està convocada</p>'
+        : desconvocats.map(j => `
+          <div class="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-lg opacity-80">
+            <div class="flex items-center gap-3">
+              <span class="w-8 h-8 rounded-full bg-slate-300 text-slate-700 font-bold text-xs flex items-center justify-center">
+                ${j.dorsal || '-'}
+              </span>
+              <span class="font-medium text-slate-600 text-sm">${j.nom}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="toggleConvocatoria(${j.id}, true)" 
+                      class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold transition">
+                ← Convocar
+              </button>
+              <button onclick="eliminarJugadorPlantilla(${j.id})" title="Eliminar de la plantilla"
+                      class="p-1.5 text-slate-400 hover:text-red-600 text-xs">
+                🗑️
+              </button>
+            </div>
+          </div>
+        `).join('');
+    }
+
+    async function afegirJugadorSupabase() {
+      const dorsal = document.getElementById('nouDorsal').value.trim();
+      const nom = document.getElementById('nouNomJugador').value.trim();
+
+      if (!nom) return alert("Escriu el nom del jugador.");
+
+      const { error } = await supabaseClient
+        .from('jugadors')
+        .insert([{ dorsal: dorsal, nom: nom, convocat: true }]);
+
+      if (error) {
+        alert("Error afegint jugador: " + error.message);
+      } else {
+        document.getElementById('nouDorsal').value = '';
+        document.getElementById('nouNomJugador').value = '';
+        carregarJugadors();
+      }
+    }
+
+    async function toggleConvocatoria(id, nouEstat) {
+      const { error } = await supabaseClient
+        .from('jugadors')
+        .update({ convocat: nouEstat })
+        .eq('id', id);
+
+      if (!error) {
+        // Si desconvocàvem el jugador que estava seleccionat al formulari, el netegem
+        seleccio.jugador = null;
+        document.getElementById('jugadorSeleccionatText').textContent = 'Cap seleccionat';
+        carregarJugadors();
+      }
+    }
+
+    async function canviarEstatTots(nouEstat) {
+      const { error } = await supabaseClient
+        .from('jugadors')
+        .update({ convocat: nouEstat })
+        .neq('id', 0); // Aplica a tots els registres
+
+      if (!error) {
+        seleccio.jugador = null;
+        document.getElementById('jugadorSeleccionatText').textContent = 'Cap seleccionat';
+        carregarJugadors();
+      }
+    }
+
+    async function eliminarJugadorPlantilla(id) {
+      if (!confirm("Segur que vols eliminar aquest jugador definitivament de la plantilla?")) return;
+      const { error } = await supabaseClient.from('jugadors').delete().eq('id', id);
+      if (!error) carregarJugadors();
+    }
+
+    // =========================================================================
+    // 5. LÒGICA DEL FORMULARI TÀCTIC
+    // =========================================================================
+    function renderAccions() {
+      const grid = document.getElementById('gridAccio');
+      grid.innerHTML = '';
+      Object.keys(QUADRE_TACTIC).forEach(accio => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `btn-option py-2.5 px-3 rounded-lg border border-slate-300 bg-white text-sm font-medium text-center hover:bg-slate-50 ${seleccio.acc_generadora === accio ? 'selected' : ''}`;
+        btn.textContent = accio;
+        btn.onclick = () => {
+          seleccio.acc_generadora = accio;
+          seleccio.moment = null;
+          seleccio.defensa = null;
+          renderAccions();
+          renderMoments();
+          renderDefenses();
+        };
+        grid.appendChild(btn);
+      });
+    }
+
+    function renderMoments() {
+      const container = document.getElementById('gridMoment');
+      container.innerHTML = '';
+      const config = QUADRE_TACTIC[seleccio.acc_generadora];
+
+      if (!config || config.moments.length === 0) {
+        container.innerHTML = '<p class="text-sm text-slate-400 italic">Aquesta acció no té sub-moments definits.</p>';
+        return;
+      }
+
+      config.moments.forEach(mom => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `btn-option py-2.5 px-3 rounded-lg border border-slate-300 bg-white text-sm text-left hover:bg-slate-100 ${seleccio.moment === mom ? 'selected' : ''}`;
+        btn.textContent = mom;
+        btn.onclick = () => {
+          seleccio.moment = mom;
+          renderMoments();
+          renderDefenses();
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    function renderDefenses() {
+      const container = document.getElementById('gridDefensa');
+      const notaEl = document.getElementById('notaDefensa');
+      container.innerHTML = '';
+      notaEl.textContent = '';
+
+      const config = QUADRE_TACTIC[seleccio.acc_generadora];
+      if (!config || config.defenses.length === 0) {
+        container.innerHTML = '<p class="text-sm text-slate-400 italic">No aplica defensa específica per aquesta acció.</p>';
+        seleccio.defensa = null;
+        return;
+      }
+
+      let desactivat = false;
+      if (config.reglaDefensa) {
+        const estat = config.reglaDefensa(seleccio.moment);
+        notaEl.textContent = estat.motiu;
+        desactivat = estat.desactivat;
+      }
+
+      if (desactivat) {
+        seleccio.defensa = null;
+        container.innerHTML = '<p class="text-sm text-amber-700 bg-amber-50 p-2.5 rounded border border-amber-200">Defensa desactivada per al moment seleccionat.</p>';
+        return;
+      }
+
+      config.defenses.forEach(def => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `btn-option py-2.5 px-3 rounded-lg border border-slate-300 bg-white text-sm text-left hover:bg-slate-100 ${seleccio.defensa === def ? 'selected' : ''}`;
+        btn.textContent = def;
+        btn.onclick = () => {
+          seleccio.defensa = def;
+          renderDefenses();
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    function seleccionarTipus(tipus, btnElement) {
+      seleccio.tipus = tipus;
+      document.querySelectorAll('.btn-tipus').forEach(b => b.classList.remove('selected'));
+      btnElement.classList.add('selected');
+    }
+
+    function netejarSeleccio() {
+      seleccio = { jugador: null, acc_generadora: null, moment: null, defensa: null, tipus: null };
+      document.getElementById('jugadorSeleccionatText').textContent = 'Cap seleccionat';
+      document.querySelectorAll('.btn-tipus').forEach(b => b.classList.remove('selected'));
+      document.getElementById('notaDefensa').textContent = '';
+      document.getElementById('gridMoment').innerHTML = '<p class="text-sm text-slate-400 italic">Selecciona primer una Acció Generadora</p>';
+      document.getElementById('gridDefensa').innerHTML = '<p class="text-sm text-slate-400 italic">Selecciona primer una Acció Generadora</p>';
+      renderJugadorsConvocatsGrid();
+      renderAccions();
+    }
+
+    // =========================================================================
+    // 6. GUARDAR I LLEGIR REGISTRES DE PARTIT
+    // =========================================================================
+    async function guardarRegistre() {
+      const rival = document.getElementById('inputRival').value.trim();
+
+      if (!rival) return alert("⚠️ Escriu el nom de l'equip RIVAL a la part superior.");
+      if (!seleccio.jugador) return alert("⚠️ Selecciona un JUGADOR.");
+      if (!seleccio.acc_generadora) return alert("⚠️ Selecciona una ACCIÓ GENERADORA.");
+      if (!seleccio.tipus) return alert("⚠️ Selecciona BOLA VIVA o BOLA MORTA.");
+
+      const btn = document.getElementById('btnGuardar');
+      btn.disabled = true;
+      btn.textContent = 'Guardant...';
+
+      const nouRegistre = {
+        rival: rival,
+        jugador: seleccio.jugador,
+        acc_generadora: seleccio.acc_generadora,
+        moment: seleccio.moment || '-',
+        defensa: seleccio.defensa || '-',
+        tipus: seleccio.tipus
+      };
+
+      const { error } = await supabaseClient
+        .from('registres_partit')
+        .insert([nouRegistre]);
+
+      btn.disabled = false;
+      btn.innerHTML = '💾 Guardar Acció';
+
+      if (error) {
+        alert("Error guardant a Supabase: " + error.message);
+      } else {
+        netejarSeleccio();
+        carregarRegistres();
+      }
+    }
+
+    async function carregarRegistres() {
+      const { data, error } = await supabaseClient
+        .from('registres_partit')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(100);
+
+      const tbody = document.getElementById('taulaRegistres');
+      if (error) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-4 text-center text-red-500">Error connectant amb Supabase. Revisa la URL i la Key.</td></tr>`;
+        return;
+      }
+
+      registresCache = data;
+      document.getElementById('comptadorRegistres').textContent = data.length;
+
+      if (data.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400">Encara no hi ha cap acció registrada.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = data.map(row => {
+        const hora = new Date(row.created_at).toLocaleTimeString('ca-ES', { hour: '2-digit', minute: '2-digit' });
+        const badgeTipus = row.tipus === 'BOLA VIVA' 
+          ? '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">BOLA VIVA</span>'
+          : '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">BOLA MORTA</span>';
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 text-slate-500 text-xs">${hora}</td>
+            <td class="py-2.5 px-3 font-medium">${row.rival}</td>
+            <td class="py-2.5 px-3 font-semibold text-blue-900">${row.jugador}</td>
+            <td class="py-2.5 px-3 font-medium">${row.acc_generadora}</td>
+            <td class="py-2.5 px-3 text-slate-600 max-w-xs truncate" title="${row.moment}">${row.moment}</td>
+            <td class="py-2.5 px-3 text-slate-600">${row.defensa}</td>
+            <td class="py-2.5 px-3">${badgeTipus}</td>
+            <td class="py-2.5 px-3 text-right">
+              <button onclick="esborrarRegistre(${row.id})" class="text-slate-400 hover:text-red-600 text-xs font-semibold">Esborrar</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function esborrarRegistre(id) {
+      if (!confirm("Segur que vols eliminar aquest registre?")) return;
+      const { error } = await supabaseClient.from('registres_partit').delete().eq('id', id);
+      if (!error) carregarRegistres();
+    }
+
+    function exportarCSV() {
+      if (registresCache.length === 0) return alert("No hi ha dades per exportar.");
+      const capcalera = ["Data/Hora", "Rival", "Jugador", "Acc Generadora", "Moment", "Defensa", "Tipus"];
+      const files = registresCache.map(r => [
+        new Date(r.created_at).toLocaleString('ca-ES'),
+        `"${r.rival}"`,
+        `"${r.jugador}"`,
+        `"${r.acc_generadora}"`,
+        `"${r.moment}"`,
+        `"${r.defensa}"`,
+        `"${r.tipus}"`
+      ].join(";"));
+
+      const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + [capcalera.join(";"), ...files].join("\n");
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement("a");
+      link.setAttribute("href", encodedUri);
+      link.setAttribute("download", `scouting_${new Date().toISOString().slice(0,10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  </script>
+</body>
+</html>
